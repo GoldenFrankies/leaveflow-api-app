@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LeaveFlow — ระบบยื่นใบลาและอนุมัติวันลา</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Login View -->
+  <div id="login-view" class="auth-shell">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark">LF</div>
+        <div>
+          <div class="brand-name">LeaveFlow</div>
+          <div class="brand-sub">HR Leave Management • REST API + SQLite</div>
+        </div>
+      </div>
+
+      <h1>ยินดีต้อนรับกลับ</h1>
+      <p class="subtitle">เลือกบัญชีทดลองด้านล่างเพื่อเข้าใช้งานได้ทันที หรือกรอกอีเมลของคุณ</p>
+
+      <div class="quick-roles">
+        <button type="button" class="demo-account" id="fill-employee">
+          <span class="avatar av-indigo">สช</span>
+          <span class="demo-info">
+            <strong>สมชาย ใจดี</strong>
+            <small>Employee · Engineering</small>
+          </span>
+          <span class="demo-arrow">→</span>
+        </button>
+        <button type="button" class="demo-account" id="fill-manager">
+          <span class="avatar av-emerald">วช</span>
+          <span class="demo-info">
+            <strong>วิชัย ผู้จัดการ</strong>
+            <small>Manager · Engineering</small>
+          </span>
+          <span class="demo-arrow">→</span>
+        </button>
+      </div>
+
+      <div class="divider"><span>หรือเข้าสู่ระบบด้วยอีเมล</span></div>
+
+      <form id="login-form" class="form-stack">
+        <label>
+          <span>อีเมลพนักงาน</span>
+          <input type="email" id="login-email" required placeholder="employee@leaveflow.local" />
+        </label>
+        <label>
+          <span>รหัสผ่าน</span>
+          <input type="password" id="login-password" required placeholder="••••••••" />
+        </label>
+        <div id="login-error" class="alert alert-error hidden"></div>
+        <button type="submit" class="btn-primary btn-full">เข้าสู่ระบบ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- App View -->
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <div class="brand-mark brand-mark-sm">LF</div>
+          <span class="logo">LeaveFlow</span>
+          <span id="user-role-badge" class="role-badge">Employee</span>
+        </div>
+        <div class="topbar-right">
+          <div class="user-chip">
+            <span id="user-avatar" class="avatar avatar-sm av-indigo">LF</span>
+            <div class="user-meta">
+              <strong id="user-name">-</strong>
+              <small id="user-dept">-</small>
+            </div>
+          </div>
+          <button type="button" id="logout-btn" class="btn-outline btn-sm">ออกจากระบบ</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Page Header -->
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">ภาพรวมวันลาและคำขออนุมัติ</h1>
+          <p class="page-desc">คำนวณโควตาคงเหลือและตรวจสอบวันลาซ้อนทับแบบ Real-time จากฐานข้อมูล SQLite</p>
+        </div>
+      </div>
+
+      <!-- Quota Cards -->
+      <section class="quota-grid" aria-label="โควตาวันลาคงเหลือ">
+        <div class="quota-card" data-quota-card="annual">
+          <div class="quota-top">
+            <span class="quota-label">ลาพักร้อน (Annual)</span>
+            <span class="quota-dot dot-indigo"></span>
+          </div>
+          <div class="quota-value"><span id="q-annual-rem">-</span> <small>/ <span id="q-annual-max">-</span> วัน</small></div>
+          <div class="progress-track">
+            <div id="q-annual-bar" class="progress-fill bar-indigo" style="width: 100%"></div>
+          </div>
+          <span class="quota-sub">ใช้ไปแล้ว <strong id="q-annual-used">0</strong> วัน</span>
+        </div>
+
+        <div class="quota-card" data-quota-card="sick">
+          <div class="quota-top">
+            <span class="quota-label">ลาป่วย (Sick)</span>
+            <span class="quota-dot dot-emerald"></span>
+          </div>
+          <div class="quota-value"><span id="q-sick-rem">-</span> <small>/ <span id="q-sick-max">-</span> วัน</small></div>
+          <div class="progress-track">
+            <div id="q-sick-bar" class="progress-fill bar-emerald" style="width: 100%"></div>
+          </div>
+          <span class="quota-sub">ใช้ไปแล้ว <strong id="q-sick-used">0</strong> วัน</span>
+        </div>
+
+        <div class="quota-card" data-quota-card="personal">
+          <div class="quota-top">
+            <span class="quota-label">ลากิจ (Personal)</span>
+            <span class="quota-dot dot-sky"></span>
+          </div>
+          <div class="quota-value"><span id="q-personal-rem">-</span> <small>/ <span id="q-personal-max">-</span> วัน</small></div>
+          <div class="progress-track">
+            <div id="q-personal-bar" class="progress-fill bar-sky" style="width: 100%"></div>
+          </div>
+          <span class="quota-sub">ใช้ไปแล้ว <strong id="q-personal-used">0</strong> วัน</span>
+        </div>
+      </section>
+
+      <!-- Manager SQL Summary -->
+      <section id="manager-summary" class="panel hidden">
+        <div class="panel-head">
+          <div>
+            <h2>สรุปภาพรวมใบลาทั้งทีม</h2>
+            <p class="panel-sub">สรุปข้อมูลด้วยคำสั่ง SQL GROUP BY / SUM</p>
+          </div>
+        </div>
+        <div id="summary-pills" class="summary-pills"></div>
+      </section>
+
+      <!-- Submit New Leave Form -->
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>ยื่นใบลาใหม่</h2>
+            <p class="panel-sub">เลือกช่วงวันที่เพื่อคำนวณจำนวนวันอัตโนมัติก่อนส่งคำขอ</p>
+          </div>
+          <span id="days-preview" class="days-preview hidden">รวม 0 วัน</span>
+        </div>
+        <form id="leave-form" class="leave-grid">
+          <label>
+            <span>ประเภทการลา</span>
+            <select id="leave-type" required>
+              <option value="annual">ลาพักร้อน (Annual)</option>
+              <option value="sick">ลาป่วย (Sick)</option>
+              <option value="personal">ลากิจ (Personal)</option>
+            </select>
+          </label>
+          <label>
+            <span>วันที่เริ่มลา</span>
+            <input type="date" id="start-date" required />
+          </label>
+          <label>
+            <span>วันที่สิ้นสุด</span>
+            <input type="date" id="end-date" required />
+          </label>
+          <label class="span-full">
+            <span>เหตุผลการลา</span>
+            <input type="text" id="leave-reason" required minlength="3" placeholder="ระบุเหตุผลอย่างน้อย 3 ตัวอักษร เช่น พักผ่อนประจำปี หรือ พบแพทย์..." />
+          </label>
+          <div class="span-full form-actions">
+            <button type="submit" class="btn-primary">ส่งคำขอลา</button>
+            <span id="form-feedback" class="feedback hidden"></span>
+          </div>
+        </form>
+      </section>
+
+      <!-- Leave Requests Table -->
+      <section class="panel">
+        <div class="panel-head panel-head-wrap">
+          <div class="title-with-count">
+            <h2 id="table-title">รายการใบลาของฉัน</h2>
+            <span id="table-count" class="count-pill">0 รายการ</span>
+          </div>
+          <div id="status-pills" class="filter-pills" role="tablist" aria-label="กรองตามสถานะ">
+            <button type="button" class="filter-pill active" data-status="">ทั้งหมด</button>
+            <button type="button" class="filter-pill" data-status="pending">รออนุมัติ</button>
+            <button type="button" class="filter-pill" data-status="approved">อนุมัติแล้ว</button>
+            <button type="button" class="filter-pill" data-status="rejected">ไม่อนุมัติ</button>
+            <button type="button" class="filter-pill" data-status="cancelled">ยกเลิกแล้ว</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>พนักงาน</th>
+                <th>ประเภท</th>
+                <th>ช่วงวันที่</th>
+                <th>จำนวน</th>
+                <th>เหตุผล</th>
+                <th>สถานะ</th>
+                <th>จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="leave-tbody">
+              <tr><td colspan="8" class="empty-row">กำลังโหลดข้อมูล...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
