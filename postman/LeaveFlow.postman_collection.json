@@ -1,0 +1,136 @@
+{
+  "info": {
+    "name": "LeaveFlow REST API Collection",
+    "description": "Postman collection for LeaveFlow Employee Leave Request & Approval System (Auth, Leave CRUD, RBAC Decision, SQL Summary).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:3001" },
+    { "key": "empToken", "value": "" },
+    { "key": "mgrToken", "value": "" },
+    { "key": "leaveId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health"
+      }
+    },
+    {
+      "name": "2. Login (Employee)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('empToken', json.token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"employee@leaveflow.local\",\n  \"password\": \"emp1234\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "3. Login (Manager)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('mgrToken', json.token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"manager@leaveflow.local\",\n  \"password\": \"mgr1234\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "4. Get My Profile & Leave Balance",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{empToken}}" }],
+        "url": "{{baseUrl}}/api/auth/me"
+      }
+    },
+    {
+      "name": "5. Create Leave Request (Employee)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('leaveId', json.data.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{empToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"leave_type\": \"annual\",\n  \"start_date\": \"2026-09-10\",\n  \"end_date\": \"2026-09-11\",\n  \"reason\": \"พักผ่อนประจำปี\"\n}"
+        },
+        "url": "{{baseUrl}}/api/leaves"
+      }
+    },
+    {
+      "name": "6. List Leaves (Manager — All Team)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{mgrToken}}" }],
+        "url": "{{baseUrl}}/api/leaves"
+      }
+    },
+    {
+      "name": "7. Approve Leave (Manager Only)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{mgrToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"approved\",\n  \"review_note\": \"อนุมัติเรียบร้อย\"\n}"
+        },
+        "url": "{{baseUrl}}/api/leaves/{{leaveId}}/decision"
+      }
+    },
+    {
+      "name": "8. Manager SQL Summary",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{mgrToken}}" }],
+        "url": "{{baseUrl}}/api/leaves/summary"
+      }
+    }
+  ]
+}
