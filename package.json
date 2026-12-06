@@ -1,0 +1,22 @@
+{
+  "name": "leaveflow-api-app",
+  "version": "1.0.0",
+  "description": "Mini Full-Stack Employee Leave Request & Approval System (Node.js, Express, SQLite, JWT) with Automated API Tests & Postman Collection",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test:api": "playwright test",
+    "report": "playwright show-report"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0"
+  }
+}
