@@ -48,6 +48,27 @@ function initSchema() {
   `);
 }
 
+function seedSampleLeaves(emp1Id, emp2Id, mgrId) {
+  const insertLeave = db.prepare(`
+    INSERT INTO leave_requests (user_id, leave_type, start_date, end_date, days, reason, status, reviewer_id, review_note, reviewed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  // Sample historical approved leave & pending leave for realistic demo
+  insertLeave.run(
+    emp1Id, 'annual', '2026-01-12', '2026-01-13', 2,
+    'พักผ่อนประจำปีกับครอบครัว', 'approved', mgrId, 'อนุมัติเรียบร้อย', '2026-01-05 10:15:00'
+  );
+  insertLeave.run(
+    emp1Id, 'sick', '2026-02-03', '2026-02-03', 1,
+    'มีไข้และไปพบแพทย์', 'approved', mgrId, 'ดูแลสุขภาพครับ', '2026-02-03 09:00:00'
+  );
+  insertLeave.run(
+    emp2Id, 'personal', '2026-03-10', '2026-03-11', 2,
+    'ติดต่อธุระราชการต่างจังหวัด', 'pending', null, null, null
+  );
+}
+
 function seedIfEmpty() {
   const row = db.prepare('SELECT COUNT(*) AS count FROM users').get();
   if (row.count > 0) return;
@@ -64,24 +85,20 @@ function seedIfEmpty() {
   const emp2 = insertUser.run('EMP-002', 'ณัฐธิดา ใจดี', 'nattida@leaveflow.local', empHash, 'employee', 'Product & QA', 10, 30, 6);
   const mgr = insertUser.run('MGR-001', 'ธนากร หัวหน้าทีม', 'manager@leaveflow.local', mgrHash, 'manager', 'IT & Digital', 12, 30, 6);
 
-  const insertLeave = db.prepare(`
-    INSERT INTO leave_requests (user_id, leave_type, start_date, end_date, days, reason, status, reviewer_id, review_note, reviewed_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  seedSampleLeaves(emp1.lastInsertRowid, emp2.lastInsertRowid, mgr.lastInsertRowid);
+}
 
-  // Sample historical approved leave & pending leave for realistic demo
-  insertLeave.run(
-    emp1.lastInsertRowid, 'annual', '2026-01-12', '2026-01-13', 2,
-    'พักผ่อนประจำปีกับครอบครัว', 'approved', mgr.lastInsertRowid, 'อนุมัติเรียบร้อย', '2026-01-05 10:15:00'
-  );
-  insertLeave.run(
-    emp1.lastInsertRowid, 'sick', '2026-02-03', '2026-02-03', 1,
-    'มีไข้และไปพบแพทย์', 'approved', mgr.lastInsertRowid, 'ดูแลสุขภาพครับ', '2026-02-03 09:00:00'
-  );
-  insertLeave.run(
-    emp2.lastInsertRowid, 'personal', '2026-03-10', '2026-03-11', 2,
-    'ติดต่อธุระราชการต่างจังหวัด', 'pending', null, null, null
-  );
+function resetDemoData() {
+  db.exec('DELETE FROM leave_requests;');
+  db.exec("DELETE FROM sqlite_sequence WHERE name = 'leave_requests';");
+
+  const emp1 = db.prepare("SELECT id FROM users WHERE employee_code = 'EMP-001'").get();
+  const emp2 = db.prepare("SELECT id FROM users WHERE employee_code = 'EMP-002'").get();
+  const mgr = db.prepare("SELECT id FROM users WHERE employee_code = 'MGR-001'").get();
+
+  if (emp1 && emp2 && mgr) {
+    seedSampleLeaves(emp1.id, emp2.id, mgr.id);
+  }
 }
 
 /**
@@ -139,5 +156,6 @@ seedIfEmpty();
 module.exports = {
   db,
   getUserLeaveBalance,
-  findOverlappingLeave
+  findOverlappingLeave,
+  resetDemoData
 };
