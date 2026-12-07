@@ -84,7 +84,34 @@ function renderBalance(balance) {
   }
 }
 
+function getLocalTodayISO() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addDaysLocalISO(deltaDays) {
+  const now = new Date();
+  now.setDate(now.getDate() + deltaDays);
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function syncDateConstraints() {
+  const typeVal = document.getElementById('leave-type').value;
+  const startInput = document.getElementById('start-date');
+  const endInput = document.getElementById('end-date');
+  const minDate = typeVal === 'sick' ? addDaysLocalISO(-7) : getLocalTodayISO();
+  startInput.min = minDate;
+  endInput.min = startInput.value && startInput.value > minDate ? startInput.value : minDate;
+}
+
 function updateDaysPreview() {
+  syncDateConstraints();
   const startVal = document.getElementById('start-date').value;
   const endVal = document.getElementById('end-date').value;
   const typeVal = document.getElementById('leave-type').value;
@@ -100,6 +127,18 @@ function updateDaysPreview() {
   const diffDays = Math.round((end - start) / 86400000) + 1;
 
   badge.classList.remove('hidden', 'is-warn');
+
+  const todayISO = getLocalTodayISO();
+  if ((typeVal === 'annual' || typeVal === 'personal') && startVal < todayISO) {
+    badge.textContent = 'ลาพักร้อนและลากิจไม่สามารถยื่นย้อนหลังได้';
+    badge.classList.add('is-warn');
+    return;
+  }
+  if (typeVal === 'sick' && startVal < addDaysLocalISO(-7)) {
+    badge.textContent = 'ลาป่วยย้อนหลังได้ไม่เกิน 7 วัน';
+    badge.classList.add('is-warn');
+    return;
+  }
 
   if (diffDays <= 0) {
     badge.textContent = 'วันที่สิ้นสุดต้องไม่น้อยกว่าวันเริ่มลา';
@@ -252,6 +291,18 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   await loginWith(email, password);
 });
 
+document.getElementById('reset-demo-btn').addEventListener('click', async () => {
+  const ok = window.confirm('ต้องการล้างใบลาที่ทดลองทั้งหมดและคืนค่าข้อมูลตัวอย่างเริ่มต้นใช่หรือไม่?');
+  if (!ok) return;
+  try {
+    await apiFetch('/api/demo/reset', { method: 'POST' });
+    showToast('รีเซ็ตข้อมูล Demo กลับค่าเริ่มต้นแล้ว', 'success');
+    await refreshAll();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
+
 document.getElementById('logout-btn').addEventListener('click', () => {
   exitApp();
   showToast('ออกจากระบบเรียบร้อยแล้ว', 'success');
@@ -316,6 +367,7 @@ document.getElementById('leave-tbody').addEventListener('click', async (e) => {
 });
 
 // Auto-restore session if token exists
+syncDateConstraints();
 (async () => {
   if (state.token) {
     try {

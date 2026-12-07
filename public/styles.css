@@ -514,7 +514,8 @@ button {
 }
 
 /* Table */
-.table-wrap { overflow-x: auto; }
+html { overflow-y: scroll; }
+.table-wrap { overflow-x: auto; min-height: 380px; }
 table {
   width: 100%;
   border-collapse: collapse;
