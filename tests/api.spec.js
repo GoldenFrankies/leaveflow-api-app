@@ -5,6 +5,13 @@ let mgrToken = '';
 let empUserId = 0;
 let createdLeaveId = 0;
 
+function offsetDate(deltaDays) {
+  const bkkMs = Date.now() + 7 * 60 * 60 * 1000;
+  const d = new Date(bkkMs);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
+
 test.describe.serial('LeaveFlow REST API — Auth, Business Logic, RBAC & SQL QA', () => {
   test('API-01: GET /api/health returns 200 OK', async ({ request }) => {
     const res = await request.get('/api/health');
@@ -79,8 +86,8 @@ test.describe.serial('LeaveFlow REST API — Auth, Business Logic, RBAC & SQL QA
       headers: { Authorization: `Bearer ${empToken}` },
       data: {
         leave_type: 'annual',
-        start_date: '2026-06-10',
-        end_date: '2026-06-08',
+        start_date: offsetDate(20),
+        end_date: offsetDate(18),
         reason: 'Invalid date range test'
       }
     });
@@ -92,8 +99,8 @@ test.describe.serial('LeaveFlow REST API — Auth, Business Logic, RBAC & SQL QA
       headers: { Authorization: `Bearer ${empToken}` },
       data: {
         leave_type: 'personal',
-        start_date: '2026-07-01',
-        end_date: '2026-07-15', // 15 days > 6 personal quota
+        start_date: offsetDate(30),
+        end_date: offsetDate(44), // 15 days > 6 personal quota
         reason: 'Exceeds quota negative test'
       }
     });
@@ -107,8 +114,8 @@ test.describe.serial('LeaveFlow REST API — Auth, Business Logic, RBAC & SQL QA
       headers: { Authorization: `Bearer ${empToken}` },
       data: {
         leave_type: 'annual',
-        start_date: '2026-05-10',
-        end_date: '2026-05-12',
+        start_date: offsetDate(10),
+        end_date: offsetDate(12),
         reason: 'เดินทางไปเยี่ยมญาติต่างจังหวัด'
       }
     });
@@ -125,8 +132,8 @@ test.describe.serial('LeaveFlow REST API — Auth, Business Logic, RBAC & SQL QA
       headers: { Authorization: `Bearer ${empToken}` },
       data: {
         leave_type: 'annual',
-        start_date: '2026-05-11',
-        end_date: '2026-05-14',
+        start_date: offsetDate(11),
+        end_date: offsetDate(14),
         reason: 'Overlapping date conflict test'
       }
     });
@@ -168,8 +175,8 @@ test.describe.serial('LeaveFlow REST API — Auth, Business Logic, RBAC & SQL QA
       headers: { Authorization: `Bearer ${empToken}` },
       data: {
         leave_type: 'personal',
-        start_date: '2026-08-01',
-        end_date: '2026-08-01',
+        start_date: offsetDate(60),
+        end_date: offsetDate(60),
         reason: 'ธุระส่วนตัว (ทดสอบยกเลิก)'
       }
     });
@@ -210,5 +217,54 @@ test.describe.serial('LeaveFlow REST API — Auth, Business Logic, RBAC & SQL QA
     expect(Array.isArray(body.by_status)).toBe(true);
     expect(Array.isArray(body.by_type)).toBe(true);
     expect(body.by_status.length).toBeGreaterThan(0);
+  });
+
+  test('API-17: Backdate policy blocks past annual/personal (400), blocks sick >7 days (400), allows sick within 7 days (201)', async ({ request }) => {
+    const pastAnnual = await request.post('/api/leaves', {
+      headers: { Authorization: `Bearer ${empToken}` },
+      data: {
+        leave_type: 'annual',
+        start_date: offsetDate(-2),
+        end_date: offsetDate(-2),
+        reason: 'Past annual negative test'
+      }
+    });
+    expect(pastAnnual.status()).toBe(400);
+
+    const oldSick = await request.post('/api/leaves', {
+      headers: { Authorization: `Bearer ${empToken}` },
+      data: {
+        leave_type: 'sick',
+        start_date: offsetDate(-10),
+        end_date: offsetDate(-10),
+        reason: 'Sick leave older than 7 days negative test'
+      }
+    });
+    expect(oldSick.status()).toBe(400);
+
+    const validBackdatedSick = await request.post('/api/leaves', {
+      headers: { Authorization: `Bearer ${empToken}` },
+      data: {
+        leave_type: 'sick',
+        start_date: offsetDate(-2),
+        end_date: offsetDate(-2),
+        reason: 'อาหารเป็นพิษและไปพบแพทย์'
+      }
+    });
+    expect(validBackdatedSick.status()).toBe(201);
+  });
+
+  test('API-18: POST /api/demo/reset restores initial 3 seeded leave requests (200)', async ({ request }) => {
+    const resetRes = await request.post('/api/demo/reset', {
+      headers: { Authorization: `Bearer ${empToken}` }
+    });
+    expect(resetRes.status()).toBe(200);
+
+    const listRes = await request.get('/api/leaves', {
+      headers: { Authorization: `Bearer ${mgrToken}` }
+    });
+    expect(listRes.status()).toBe(200);
+    const body = await listRes.json();
+    expect(body.count).toBe(3);
   });
 });
