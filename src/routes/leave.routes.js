@@ -7,6 +7,19 @@ const router = express.Router();
 const VALID_TYPES = ['annual', 'sick', 'personal'];
 const VALID_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'];
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const SICK_BACKDATE_MAX_DAYS = 7;
+
+function getTodayBangkokISO() {
+  const now = new Date();
+  const bkkMs = now.getTime() + 7 * 60 * 60 * 1000;
+  return new Date(bkkMs).toISOString().slice(0, 10);
+}
+
+function addDaysISO(isoDate, deltaDays) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
 
 function calculateDaysInclusive(startDate, endDate) {
   const start = new Date(`${startDate}T00:00:00Z`);
@@ -95,6 +108,22 @@ router.post('/', requireAuth, (req, res) => {
   const days = calculateDaysInclusive(start_date, end_date);
   if (!days || days <= 0) {
     return res.status(400).json({ error: 'end_date must be on or after start_date' });
+  }
+
+  // 0) Backdate policy: annual/personal cannot be in the past; sick allowed up to 7 days back
+  const todayISO = getTodayBangkokISO();
+  if ((leave_type === 'annual' || leave_type === 'personal') && start_date < todayISO) {
+    return res.status(400).json({
+      error: `ไม่สามารถยื่นลาพักร้อนหรือลากิจย้อนหลังได้ (กรุณาเลือกตั้งแต่วันที่ ${todayISO} เป็นต้นไป)`
+    });
+  }
+  if (leave_type === 'sick') {
+    const minSickDate = addDaysISO(todayISO, -SICK_BACKDATE_MAX_DAYS);
+    if (start_date < minSickDate) {
+      return res.status(400).json({
+        error: `สามารถยื่นลาป่วยย้อนหลังได้ไม่เกิน ${SICK_BACKDATE_MAX_DAYS} วัน (ตั้งแต่ ${minSickDate} เป็นต้นไป)`
+      });
+    }
   }
 
   // 1) Check date overlap (409 Conflict)
