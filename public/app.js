@@ -63,6 +63,13 @@ function showFeedback(msg, isError = false) {
   el.classList.remove('hidden');
 }
 
+function clearFeedback() {
+  const el = document.getElementById('form-feedback');
+  if (!el) return;
+  el.textContent = '';
+  el.classList.add('hidden');
+}
+
 function renderBalance(balance) {
   for (const key of ['annual', 'sick', 'personal']) {
     const item = balance[key];
@@ -238,6 +245,7 @@ async function refreshAll() {
 }
 
 function enterApp() {
+  clearFeedback();
   document.getElementById('login-view').classList.add('hidden');
   document.getElementById('app-view').classList.remove('hidden');
 }
@@ -247,6 +255,7 @@ function exitApp() {
   state.user = null;
   state.statusFilter = '';
   localStorage.removeItem(STORAGE_KEY);
+  clearFeedback();
   document.querySelectorAll('.filter-pill').forEach((p) => p.classList.toggle('active', p.dataset.status === ''));
   document.getElementById('app-view').classList.add('hidden');
   document.getElementById('login-view').classList.remove('hidden');
@@ -296,6 +305,7 @@ document.getElementById('reset-demo-btn').addEventListener('click', async () => 
   if (!ok) return;
   try {
     await apiFetch('/api/demo/reset', { method: 'POST' });
+    clearFeedback();
     showToast('รีเซ็ตข้อมูล Demo กลับค่าเริ่มต้นแล้ว', 'success');
     await refreshAll();
   } catch (err) {
